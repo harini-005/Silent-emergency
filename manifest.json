@@ -1,0 +1,9 @@
+{
+  "name": "Silent Emergency \u2014 Real-Time SOS",
+  "short_name": "Silent SOS",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#07132d",
+  "theme_color": "#0b1a3a",
+  "description": "Real-time silent emergency SOS prototype."
+}

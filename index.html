@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1a3a">
+<meta name="description" content="Silent Emergency real-time safety PWA">
+<link rel="manifest" href="manifest.json">
+<title>Silent Emergency — Real-Time SOS</title>
+<style>
+*{box-sizing:border-box;font-family:Segoe UI,Arial,sans-serif}
+body{margin:0;background:linear-gradient(160deg,#07132d,#183b91 60%,#07132d);min-height:100vh;color:#fff;padding:16px;display:flex;justify-content:center}
+.app{width:100%;max-width:430px}
+.header{text-align:center;padding:8px 0 14px}.header h1{margin:0;font-size:27px}.header p{margin:5px 0 0;color:#b8caff;font-size:13px}
+.status{background:#10285c;border:1px solid #294c99;border-radius:15px;padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;font-size:12px}
+.status div:last-child{text-align:right}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e;margin-right:5px}
+.card{background:#0c204a;border:1px solid #203f7d;border-radius:17px;padding:15px;margin:12px 0}
+.card h3{font-size:15px;color:#9bc3ff;margin:0 0 10px}
+.sosWrap{position:relative;width:205px;height:205px;margin:25px auto 18px}.sos{width:100%;height:100%;border:0;border-radius:50%;color:#fff;font-size:25px;font-weight:800;background:radial-gradient(circle at 35% 28%,#ff6262,#b91c1c);box-shadow:0 0 0 9px #dc262622,0 12px 35px #dc262c80;cursor:pointer}.sos:active{transform:scale(.96)}
+.pulse{position:absolute;inset:0;border:3px solid #ef4444;border-radius:50%;opacity:0;pointer-events:none}.pulse.on{animation:pulse 1.2s infinite}@keyframes pulse{to{transform:scale(1.55);opacity:0}}
+.hint{text-align:center;color:#c8d6ff;font-size:12px;line-height:1.5;margin:0 auto 12px;max-width:340px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+button,input{border-radius:9px;border:0}button{padding:11px;color:#fff;background:#2563eb;font-weight:600;cursor:pointer}button.secondary{background:#172f65;border:1px solid #3157a0}button.danger{background:#b91c1c}input{padding:11px;background:#18366f;color:#fff;width:100%}input::placeholder{color:#91a7d8}
+.contact{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #1c3972;font-size:13px}.contact button{padding:5px 9px;background:#243e78;font-size:11px}
+.location{font-size:12px;color:#bdd0fa;line-height:1.55}.badge{display:inline-block;padding:3px 7px;border-radius:99px;background:#14356f;color:#9fc6ff;margin-left:4px}
+.log{max-height:150px;overflow:auto;background:#071737;border-radius:10px;padding:9px;font-size:11px;color:#a9bde8}.log div{padding:4px 0;border-bottom:1px solid #13285a}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.overlay{position:fixed;inset:0;background:#020817f5;display:none;align-items:center;justify-content:center;text-align:center;padding:20px;z-index:20}.overlay.show{display:flex}.modal{width:min(370px,100%);background:#0d214b;border:1px solid #31539a;border-radius:20px;padding:22px}.modal h2{color:#4ade80;margin:0 0 8px}.count{font-size:48px;font-weight:800;margin:12px}.modal p{font-size:13px;color:#d3ddf4}.modal .row{margin-top:15px}
+.footer{text-align:center;color:#738ac3;font-size:10px;padding:14px 8px 4px}
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="header"><h1>🛡️ Silent Emergency</h1><p>Real-time safety • Voiceless SOS</p></header>
+
+  <section class="status">
+    <div><span class="dot"></span><b>Protection Active</b></div>
+    <div id="clock">--:--:--</div>
+    <div>GPS <span id="gpsState" class="badge">Waiting</span></div>
+    <div>Contacts <span id="contactCount" class="badge">0</span></div>
+  </section>
+
+  <div class="sosWrap">
+    <div id="pulse" class="pulse"></div>
+    <button class="sos" id="sosBtn">HOLD<br>FOR SOS</button>
+  </div>
+  <p class="hint">Hold for 2 seconds to trigger SOS. You can also test shake detection below.</p>
+
+  <section class="card">
+    <h3>📍 Live Location</h3>
+    <div id="location" class="location">Location not requested yet.</div>
+    <div class="actions" style="margin-top:10px">
+      <button id="locBtn">Get My Location</button>
+      <button id="shareBtn" class="secondary">Share Location</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>🚨 Emergency Contacts</h3>
+    <div class="row"><input id="contactName" placeholder="Name"><input id="contactPhone" inputmode="tel" placeholder="Phone"></div>
+    <button id="addBtn" style="width:100%;margin-top:8px">+ Add Contact</button>
+    <div id="contacts"></div>
+  </section>
+
+  <section class="card">
+    <h3>⚡ Real-Time Triggers</h3>
+    <div class="actions">
+      <button id="shakeTest" class="secondary">📳 Test Shake</button>
+      <button id="powerTest" class="secondary">🔘 Test 3 Presses</button>
+    </div>
+    <p class="hint" style="margin:9px 0 0">Browser security prevents a normal webpage from directly detecting the phone's physical power button. The test button demonstrates the same SOS workflow.</p>
+  </section>
+
+  <section class="card">
+    <h3>📋 Activity Log</h3>
+    <div id="log" class="log"></div>
+  </section>
+
+  <footer class="footer">Prototype for Young Scientist & Technology Expo 2026 • Disaster Preparedness & Public Safety</footer>
+</main>
+
+<div id="overlay" class="overlay">
+  <div class="modal">
+    <h2>🚨 SILENT SOS READY</h2>
+    <div id="reason"></div>
+    <div id="countdown" class="count">3</div>
+    <p id="sosInfo">Preparing your location and emergency message.</p>
+    <div class="row"><button id="cancel" class="secondary">Cancel</button><button id="sendNow" class="danger">Send Alert</button></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+let contacts=JSON.parse(localStorage.getItem('silentEmergencyContacts')||'[]');
+let locationData=null, holdTimer=null, countdownTimer=null, powerPresses=0, powerTimer=null;
+let shakeReady=true;
+
+function save(){localStorage.setItem('silentEmergencyContacts',JSON.stringify(contacts));}
+function log(msg){const d=document.createElement('div');d.textContent='['+new Date().toLocaleTimeString()+'] '+msg;$('log').prepend(d);}
+function clock(){ $('clock').textContent=new Date().toLocaleTimeString(); }
+setInterval(clock,1000);clock();
+
+function renderContacts(){
+  $('contactCount').textContent=contacts.length;
+  const box=$('contacts');box.innerHTML='';
+  contacts.forEach((c,i)=>{
+    const d=document.createElement('div');d.className='contact';
+    d.innerHTML='<span>📱 '+escapeHtml(c.name)+' — '+escapeHtml(c.phone)+'</span><button data-i="'+i+'">Remove</button>';
+    d.querySelector('button').onclick=()=>{contacts.splice(i,1);save();renderContacts();log('Emergency contact removed.');};
+    box.appendChild(d);
+  });
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+renderContacts();log('App initialized. Real-time monitoring ON.');
+
+$('addBtn').onclick=()=>{
+  const name=$('contactName').value.trim(),phone=$('contactPhone').value.trim();
+  if(!name||!phone){alert('Enter both name and phone number.');return;}
+  contacts.push({name,phone});save();renderContacts();$('contactName').value='';$('contactPhone').value='';log('Emergency contact added.');
+};
+
+function getLocation(){
+  if(!navigator.geolocation){$('gpsState').textContent='Unavailable';$('location').textContent='This browser does not support GPS.';return Promise.resolve(null);}
+  $('gpsState').textContent='Getting…';
+  return new Promise(resolve=>navigator.geolocation.getCurrentPosition(pos=>{
+    locationData={lat:pos.coords.latitude,lon:pos.coords.longitude,accuracy:Math.round(pos.coords.accuracy)};
+    $('gpsState').textContent='Live';
+    $('location').innerHTML='Latitude: <b>'+locationData.lat.toFixed(6)+'</b><br>Longitude: <b>'+locationData.lon.toFixed(6)+'</b><br>Accuracy: about <b>'+locationData.accuracy+' m</b>';
+    log('Live location updated.');
+    resolve(locationData);
+  },err=>{ $('gpsState').textContent='Denied';$('location').textContent='Location permission was not granted.';log('Location unavailable: '+err.message);resolve(null);},{enableHighAccuracy:true,timeout:10000,maximumAge:5000}));
+}
+$('locBtn').onclick=getLocation;
+$('shareBtn').onclick=async()=>{
+  const loc=locationData||await getLocation();
+  if(!loc)return;
+  const url='https://www.google.com/maps?q='+loc.lat+','+loc.lon;
+  if(navigator.share){try{await navigator.share({title:'Emergency Location',text:'I need help. My current location: '+url});log('Location share sheet opened.');}catch(e){}}
+  else{await navigator.clipboard?.writeText(url);alert('Location link copied.');log('Location link copied.');}
+};
+
+function beginSOS(reason){
+  if($('overlay').classList.contains('show'))return;
+  $('pulse').classList.add('on');$('overlay').classList.add('show');$('reason').textContent='Trigger: '+reason;
+  $('countdown').textContent='3';$('sosInfo').textContent='Preparing location and alert…';
+  log('SOS triggered via '+reason);
+  getLocation();
+  let n=3;clearInterval(countdownTimer);
+  countdownTimer=setInterval(()=>{n--; $('countdown').textContent=n;if(n<=0){clearInterval(countdownTimer);$('sosInfo').textContent='Ready. Review and tap Send Alert.';}},1000);
+  if(navigator.vibrate)navigator.vibrate([180,80,180,80,300]);
+}
+async function sendAlert(){
+  clearInterval(countdownTimer);
+  const loc=locationData||await getLocation();
+  let map=loc?'https://www.google.com/maps?q='+loc.lat+','+loc.lon:'Location unavailable';
+  const msg='EMERGENCY SOS — Please help me. My current location: '+map;
+  log('SOS alert prepared for '+contacts.length+' emergency contact(s).');
+  if(contacts.length){
+    const phone=contacts[0].phone.replace(/[^\d+]/g,'');
+    window.location.href='sms:'+phone+'?body='+encodeURIComponent(msg);
+  }else if(navigator.share){
+    try{await navigator.share({title:'EMERGENCY SOS',text:msg});}catch(e){}
+  }else{await navigator.clipboard?.writeText(msg);alert('No contact saved. Alert text copied.');}
+  closeSOS();
+}
+function closeSOS(){clearInterval(countdownTimer);$('overlay').classList.remove('show');$('pulse').classList.remove('on');log('SOS workflow closed. Monitoring resumed.');}
+$('sendNow').onclick=sendAlert;$('cancel').onclick=closeSOS;
+
+$('sosBtn').addEventListener('pointerdown',()=>{holdTimer=setTimeout(()=>beginSOS('Manual Hold'),2000);});
+['pointerup','pointerleave','pointercancel'].forEach(e=>$('sosBtn').addEventListener(e,()=>clearTimeout(holdTimer)));
+
+$('shakeTest').onclick=()=>beginSOS('Shake Test');
+$('powerTest').onclick=()=>{
+  powerPresses++;log('Power-button simulation '+powerPresses+'/3');
+  clearTimeout(powerTimer);powerTimer=setTimeout(()=>powerPresses=0,1500);
+  if(powerPresses>=3){powerPresses=0;beginSOS('Triple Press Test');}
+};
+
+if(window.DeviceMotionEvent){
+  window.addEventListener('devicemotion',e=>{
+    const a=e.accelerationIncludingGravity;if(!a||!shakeReady)return;
+    const mag=Math.sqrt((a.x||0)**2+(a.y||0)**2+(a.z||0)**2);
+    if(mag>22){shakeReady=false;beginSOS('Real Device Shake');setTimeout(()=>shakeReady=true,2500);}
+  });
+}else log('Device motion is not available in this browser.');
+
+if('serviceWorker' in navigator && location.protocol!=='file:'){
+  navigator.serviceWorker.register('sw.js').then(()=>log('Offline app service worker ready.')).catch(()=>log('Offline service worker unavailable.'));
+}
+</script>
+</body>
+</html>
